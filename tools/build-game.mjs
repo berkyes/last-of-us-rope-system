@@ -5,8 +5,7 @@
 //
 //   node tools/build-game.mjs [outFile]          default: rope_physic.html in the project folder
 //
-// Needs esbuild and three@0.169.0. Normally from this project's node_modules (`npm install`); if there is none it
-// falls back to a sibling project that has them (../IK_Bones or ../Boolean, same versions), or to $ROPE_NODE_MODULES.
+// Needs esbuild and three@0.169.0, from this project's own node_modules (`npm install`).
 // (tools/build-single.mjs is the same thing for the rope LAB page, lab.html.)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,9 +17,9 @@ const out = path.resolve(process.argv[2] || path.join(root, 'rope_physic.html'))
 const rd = (p) => fs.readFileSync(path.join(root, p));
 
 // --- where esbuild and three come from
-const candidates = [process.env.ROPE_NODE_MODULES, path.join(root, 'node_modules'), path.join(root, '..', 'IK_Bones', 'node_modules'), path.join(root, '..', 'Boolean', 'node_modules')].filter(Boolean);
+const candidates = [path.join(root, 'node_modules')];
 const nm = candidates.find((d) => fs.existsSync(path.join(d, 'esbuild', 'package.json')) && fs.existsSync(path.join(d, 'three', 'package.json')));
-if (!nm) throw new Error('esbuild + three not found: run `npm install` in the project folder (or set ROPE_NODE_MODULES)');
+if (!nm) throw new Error('esbuild + three not found: run `npm install` in the project folder');
 const threeVer = JSON.parse(fs.readFileSync(path.join(nm, 'three', 'package.json'), 'utf8')).version;
 if (threeVer !== '0.169.0') console.warn(`warning: three ${threeVer} in ${nm}, the game is written against 0.169.0`);
 const esbuildPkg = JSON.parse(fs.readFileSync(path.join(nm, 'esbuild', 'package.json'), 'utf8'));

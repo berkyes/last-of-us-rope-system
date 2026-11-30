@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..');
-const nm = [path.join(root, 'node_modules'), path.join(root, '..', 'IK_Bones', 'node_modules')].find((d) => fs.existsSync(path.join(d, 'three')));
+const nm = path.join(root, 'node_modules'); // (three, from this project's package.json: `npm install`)
+if (!fs.existsSync(path.join(nm, 'three'))) throw new Error('three not found: run `npm install` in the project folder');
 const THREE = await import(pathToFileURL(path.join(nm, 'three/build/three.module.js')));
 const { FBXLoader } = await import(pathToFileURL(path.join(nm, 'three/examples/jsm/loaders/FBXLoader.js')));
 const dir = process.argv[2];
