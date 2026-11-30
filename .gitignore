@@ -1,0 +1,38 @@
+# Only clutter that does not need to be in the repository. Nothing here is needed to run or build the project:
+# the game, its assets (models, clips, props.blend), the single-file build and the tools are all tracked.
+
+# ---- Dependencies (restored with `npm install`) ----
+node_modules/
+
+# ---- Blender backups / autosaves ----
+*.blend1
+*.blend2
+*.blend@
+
+# ---- Python ----
+__pycache__/
+*.pyc
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# ---- Secrets / env ----
+.env
+.env.*
+*.key
+*.pem
+
+# ---- AI / assistant working files (kept locally, not published) ----
+HANDOVER.md
+DEVLOG.md
+explanation.md
+codex_*.log
+*prompt*.txt
+*prompts.txt
+
+# ---- Thumbnails (the README's image is docs/thumbnail.png) ----
+thumbnail/

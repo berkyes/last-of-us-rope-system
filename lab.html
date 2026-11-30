@@ -1,0 +1,108 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+  <title>Rope Physics Lab</title>
+  <meta name="description" content="A rope simulated live (XPBD, Verlet PBD or mass-spring) that you drag, pin and drape over obstacles, in three.js" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1e2b; touch-action: none; user-select: none; }
+    canvas { display: block; }
+    #hud { position: fixed; right: 8px; bottom: 8px; color: #fff; font: 11px/1.35 monospace; white-space: pre; text-align: right; text-shadow: 0 1px 2px #000; pointer-events: none; }
+    #hud .warn { color: #ff8a6a; }
+    #ui { position: fixed; right: 6px; top: 6px; display: flex; gap: 4px; z-index: 6; }
+    #ui button { font: 12px sans-serif; padding: 4px 8px; border-radius: 6px; border: 0; background: #ffffffd0; cursor: pointer; }
+    #ui button.on { background: #ffd34d; }
+    /* gizmo mode buttons (under the length slider): big square tiles, icon + label + key */
+    #modes { align-items: flex-start !important; }
+    #modes button { flex: 1; height: 88px; flex-direction: column !important; justify-content: center; gap: 5px !important;
+      padding: 8px 6px !important; border-radius: 8px !important; font: 600 13px sans-serif !important; }
+    #modes button svg { width: 34px !important; height: 34px !important; flex-shrink: 0; }
+    #modes button.dim { opacity: .4; }
+    #modes kbd { font: 600 10px monospace; padding: 1px 5px; border-radius: 3px; background: #0000001f; }
+    #modes .lbl { padding-top: 4px; }
+    /* scene / obstacle picker + length: under the top-right buttons (same glass box as Boolean / Cloth_Sim) */
+    #shapes { position: fixed; right: 6px; top: 40px; display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border-radius: 8px;
+      background: #12182ae8; color: #e8ecf5; font: 12px/1.35 system-ui, sans-serif; box-shadow: 0 4px 16px #0006; z-index: 6; }
+    #shapes .row { display: flex; align-items: center; gap: 4px; }
+    #shapes .size input { flex: 1; accent-color: #ffd34d; }
+    #shapes .val { width: 40px; text-align: right; font-variant-numeric: tabular-nums; opacity: .9; }
+    #shapes .lbl { width: 48px; opacity: .8; margin-right: 2px; white-space: nowrap; }
+    #shapes button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 54px; font: 11px sans-serif; padding: 4px 6px;
+      border-radius: 6px; border: 0; background: #ffffffd0; color: #111; cursor: pointer; }
+    #shapes button svg { width: 22px; height: 22px; }
+    #shapes button.on { background: #ffd34d; }
+    #shapes .hint { opacity: .6; font-size: 11px; text-align: center; }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #cfd6ea; font: 14px system-ui, sans-serif; }
+    /* narrow screens: a compact top-right box (it spans the width under the top bar) */
+    @media (max-width: 520px) {
+      #shapes { left: 6px; right: 6px; padding: 5px 6px; gap: 4px; }
+      #shapes .lbl { width: 40px; font-size: 11px; }
+      #shapes button { flex: 1; min-width: 0; padding: 3px 2px; font-size: 10px; }
+      #shapes button svg { width: 18px; height: 18px; }
+      #modes button { height: 66px; gap: 2px !important; font: 600 12px sans-serif !important; }
+      #modes button svg { width: 24px !important; height: 24px !important; }
+    }
+    /* settings panel (same look as Cloth_Sim / Boolean) */
+    .ms-panel { position: fixed; left: 10px; top: 10px; max-height: calc(100vh - 20px); width: 340px; max-width: calc(100vw - 20px); box-sizing: border-box; overflow-y: auto; display: none; flex-direction: column; gap: 8px;
+      padding: 10px; border-radius: 10px; background: #12182ae8; color: #e8ecf5; font: 12px/1.35 system-ui, sans-serif;
+      box-shadow: 0 6px 24px #0008; z-index: 5; }
+    .ms-panel.docked, .ms-panel.open { display: flex; }
+    .ms-panel.open:not(.docked) { top: var(--panel-top, 44px); max-height: calc(100vh - var(--panel-top, 44px) - 10px); }
+    .ms-title { font-weight: 600; font-size: 13px; opacity: .85; }
+    .ms-card { display: flex; flex-direction: column; gap: 8px; padding: 9px; border-radius: 8px; background: #ffffff0d; border: 1px solid #ffffff14; }
+    .ms-card.active { border-color: #ffd34d; background: #ffd34d14; }
+    .ms-left { display: flex; gap: 8px; align-items: flex-start; }
+    .ms-btn { flex: 0 0 auto; width: 110px; text-align: left; padding: 6px 8px; border-radius: 6px; border: 0; background: #ffffffd8; color: #111; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+    .ms-card.active .ms-btn { background: #ffd34d; }
+    .ms-static { background: #ffffff30; color: #e8ecf5; cursor: default; }
+    .ms-desc { opacity: .82; }
+    .ms-sliders { display: grid; gap: 3px; }
+    .ms-row { display: grid; grid-template-columns: 112px 1fr 56px; align-items: center; gap: 6px; }
+    .ms-name { opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ms-row input { width: 100%; accent-color: #ffd34d; }
+    .ms-select { width: 100%; font: 12px system-ui, sans-serif; border-radius: 4px; border: 0; padding: 2px; }
+    .ms-color { width: 100%; height: 20px; padding: 0; border: 0; background: none; cursor: pointer; }
+    .ms-val { text-align: right; font-variant-numeric: tabular-nums; opacity: .9; }
+    .ms-toggle { position: fixed; left: 6px; top: 6px; z-index: 6; display: none; font: 12px sans-serif; padding: 5px 9px; border-radius: 6px; border: 0; background: #ffffffd0; cursor: pointer; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="loading">loading…</div>
+  <div id="hud"></div>
+  <div id="ui">
+    <button id="pause" title="Pause / resume the simulation (Space)">pause</button>
+    <button id="reset" title="Reset the whole scene: rope, obstacle, camera, lights and all settings back to their defaults">reset</button>
+  </div>
+  <div id="shapes">
+    <div class="row" id="scenes">
+    <span class="lbl">scene</span>
+    <button data-scene="hang" title="One end pinned, the rope swings down onto the obstacle (click again to restart)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="4" r="2" fill="currentColor"/><path d="M5 6c0 6 3 10 8 12s6 1 6 3"/></svg>hang</button>
+    <button data-scene="bridge" title="Both ends pinned: a sagging catenary (click again to restart)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="3.5" cy="6" r="2" fill="currentColor"/><circle cx="20.5" cy="6" r="2" fill="currentColor"/><path d="M3.5 8c3 9 14 9 17 0"/></svg>bridge</button>
+    <button data-scene="pendulum" title="A heavy ball on the end swings into a bar and winds round it (click again to restart)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="3.5" r="1.8" fill="currentColor"/><path d="M12 5l-5 10"/><circle cx="6" cy="17.5" r="3.5" fill="currentColor"/></svg>pendul.</button>
+    <button data-scene="drape" title="A free rope drops onto a box and coils on the floor (click again to restart)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="11" width="10" height="9" rx="1"/><path d="M2 21c1-4 2-10 5-10h10c3 0 3 5 5 5"/></svg>drape</button>
+    </div>
+    <div class="row" id="obstacles">
+    <span class="lbl">obstacle</span>
+    <button data-obs="none" title="No obstacle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/></svg>none</button>
+    <button data-obs="sphere" title="Sphere obstacle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="8.5" ry="3.2"/></svg>sphere</button>
+    <button data-obs="cube" title="Box obstacle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>box</button>
+    <button data-obs="bar" title="Bar obstacle (a capsule)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="9" width="19" height="6" rx="3"/></svg>bar</button>
+    </div>
+    <label class="row size" title="Rope length: changes live, like a winch"><span class="lbl">length</span><input id="lenSlider" type="range" min="0.5" max="10" step="0.01" /><span id="lenVal" class="val"></span></label>
+    <div class="row" id="modes" title="Gizmo mode (keys W / E / R). Click an anchor or the obstacle to move it.">
+    <span class="lbl">gizmo</span>
+    <button class="mode on" data-mode="translate" title="Move (W)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>move<kbd>W</kbd></button>
+    <button class="mode" data-mode="rotate" title="Rotate the obstacle (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4h-4"/></svg>rotate<kbd>E</kbd></button>
+    <button class="mode" data-mode="scale" title="Scale the obstacle (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="10" height="10" rx="1"/><path d="M13 11l8-8M15 3h6v6"/></svg>scale<kbd>R</kbd></button>
+    </div>
+    <div class="hint">drag the rope · click an anchor or the obstacle for the gizmo</div>
+  </div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

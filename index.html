@@ -1,0 +1,104 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+  <title>The Last of Us Inspired Rope System</title>
+  <meta name="description" content="A third-person cable puzzle with a simulated rope you carry, coil and throw" />
+  <style>
+    :root { --pop: clamp(15px, 0.95vw + 7px, 26px); }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1e2b; touch-action: none; user-select: none; -webkit-user-select: none; font-family: system-ui, sans-serif; }
+    canvas { display: block; }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #cfd6ea; font: 14px system-ui, sans-serif; }
+    #hud { position: fixed; right: 8px; bottom: 8px; color: #fff; font: 11px/1.35 monospace; white-space: pre; text-align: right; text-shadow: 0 1px 2px #000; pointer-events: none; }
+    #ui { position: fixed; right: 6px; top: 6px; display: flex; gap: 4px; z-index: 6; }
+    #ui button, #ui a { font: 12px sans-serif; padding: 4px 8px; border-radius: 6px; border: 0; background: #ffffffd0; color: #111; cursor: pointer; text-decoration: none; }
+    /* (no blur behind the pop-ups: a phone has to re-blur it every frame, the game behind moves. A little more opaque
+       instead, so the text stays readable) */
+    .glass { background: #12182ae8; color: #e8ecf5; box-shadow: 0 4px 16px #0006; border-radius: 8px; }
+    #objective { position: fixed; left: 10px; top: 10px; padding: 9px 12px; font: 12px/1.5 system-ui, sans-serif; z-index: 5; max-width: calc(100vw - 150px); }
+    #objective h1 { margin: 0 0 4px; font: 600 11px system-ui, sans-serif; letter-spacing: .08em; opacity: .7; }
+    #steps div { opacity: .55; }
+    #steps div.cur { opacity: 1; color: #ffd34d; font-weight: 600; }
+    #steps div.ok { opacity: .75; text-decoration: line-through; }
+    #steps i { display: inline-block; width: 16px; font-style: normal; }
+    /* the controls, as the game's own pop-ups are: a glass panel, the keys in yellow */
+    #help { position: fixed; left: 10px; bottom: 10px; padding: .55em .85em; border-radius: .6em; font: 600 max(12px, calc(var(--pop) * .62))/1.65 system-ui, sans-serif; pointer-events: none; z-index: 3; }
+    #help div { white-space: nowrap; }
+    #help span + span::before { content: '·'; margin: 0 .55em; opacity: .45; }
+    #help b, #hint b { color: #ffd34d; font-weight: 800; }
+    #hint b.green { color: #6be38a; }
+    kbd { display: inline-block; min-width: 1.1em; text-align: center; padding: .12em .5em; margin-right: .55em; border-radius: .4em; background: #ffd34d; color: #111; font: 700 .95em system-ui, sans-serif; }
+    #prompt { position: fixed; transform: translate(-50%, -150%); padding: .42em .8em .42em .48em; border-radius: .6em; font: 600 var(--pop) system-ui, sans-serif; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 4; }
+    #prompt.on { opacity: 1; }
+    #prompt .y { color: #ffd34d; }
+    #hint { position: fixed; left: 50%; top: 16%; transform: translateX(-50%); padding: .6em 1em; border-radius: .6em; font: 600 calc(var(--pop) * .95)/1.35 system-ui, sans-serif; text-align: center; max-width: min(34em, calc(100vw - 30px)); pointer-events: none; opacity: 0; transition: opacity .3s; z-index: 4; }
+    #hint.on { opacity: 1; }
+    /* the first thing to do, shown on the thing itself: a label and an arrow over the cable until it is picked up */
+    .tut { position: fixed; left: 0; top: 0; transform: translate(-50%, -100%); pointer-events: none; opacity: 0; transition: opacity .25s; z-index: 4; font: 700 var(--pop) system-ui, sans-serif; }
+    .tut.on { opacity: 1; }
+    .tut .in { display: flex; flex-direction: column; align-items: center; animation: tutbob 1.1s ease-in-out infinite; }
+    .tut .lbl { padding: .42em .8em .42em .48em; border-radius: .6em; white-space: nowrap; }
+    .tut .y { color: #ffd34d; } /* (the cable yellow, as in the intro) */
+    .tut svg { width: 1.5em; height: 2.5em; margin-top: .3em; filter: drop-shadow(0 2px 4px #000a); }
+    @keyframes tutbob { 0%, 100% { transform: translateY(-1.1em); } 50% { transform: translateY(-.25em); } }
+    @media (prefers-reduced-motion: reduce) { .tut .in { animation: none; transform: translateY(-.5em); } }
+    #done { position: fixed; left: 50%; top: 30%; transform: translate(-50%, -50%); padding: .55em 1.1em; border-radius: .45em; font: 800 min(calc(var(--pop) * 2), 7.4vw) system-ui, sans-serif; white-space: nowrap; letter-spacing: .06em; color: #7dffa0; text-align: center; pointer-events: none; opacity: 0; transition: opacity .5s; z-index: 4; }
+    #done small { display: block; font: 500 calc(var(--pop) * .8) system-ui, sans-serif; letter-spacing: 0; color: #e8ecf5; opacity: .8; margin-top: 4px; }
+    #done.on { opacity: 1; }
+    #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #0008; opacity: 0; pointer-events: none; }
+    body.aiming #cross { opacity: .9; }
+    /* touch controls */
+    .tbtn { position: fixed; display: none; width: 68px; height: 68px; border-radius: 50%; border: 2px solid #ffffff90; background: #12182a99; color: #fff; font: 700 12px system-ui, sans-serif; align-items: center; justify-content: center; z-index: 6; }
+    body[data-device="touch"] .tbtn { display: flex; }
+    #tAct { right: 22px; bottom: 96px; font-size: 34px; }
+    /* the touch layout's interact key: a raised hand (a mask: it takes the colour of what it is on, white on the round
+       button, dark on the yellow key chips) */
+    :root { --hand: url("data:image/png;base64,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"); }
+    .hand { display: inline-block; width: 1em; height: 1em; vertical-align: -.16em; background: currentColor; -webkit-mask: var(--hand) center / contain no-repeat; mask: var(--hand) center / contain no-repeat; }
+    kbd .hand { width: 1.05em; height: 1.05em; }
+    #tAim { right: 104px; bottom: 44px; }
+    #tAim.on { background: #ffd34d; color: #111; }
+    /* (THROW, only while aiming, is the biggest button: it is what you press next) */
+    #tThrow { right: 96px; bottom: 122px; width: 104px; height: 104px; font-size: 17px; display: none !important; background: #ffd34d; color: #111; border-color: #fff; }
+    body[data-device="touch"].aiming #tThrow { display: flex !important; }
+    body[data-device="touch"]:not(.holding) #tAim { opacity: .35; }
+    #stick { position: fixed; display: none; transition: opacity .2s; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid #ffffff70; background: #ffffff14; pointer-events: none; z-index: 6; }
+    #stick i { position: absolute; left: 36px; top: 36px; width: 48px; height: 48px; border-radius: 50%; background: #ffffffb0; }
+    body[data-device="touch"] #stick { display: block; opacity: .75; }
+    body[data-device="touch"] #stick.on { opacity: 1; }
+    body[data-device="touch"] #help { display: none; }
+    body[data-device="touch"] #hud { bottom: auto; top: 40px; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="loading">loading…</div>
+  <div id="objective" class="glass"><h1>OBJECTIVE</h1><div id="steps"></div></div>
+  <div id="hint" class="glass"></div>
+  <div id="done" class="glass">POWER RESTORED<small>The cable is plugged in. Press restart to play again.</small></div>
+  <div id="prompt" class="glass"></div>
+  <div id="tut" class="tut"><div class="in"><div class="lbl glass"></div><svg viewBox="0 0 24 40" aria-hidden="true"><path d="M12 38.5 3 24h6V2h6v22h6z" fill="#ffd34d" stroke="#1a1400" stroke-width="1.6" stroke-linejoin="round"/></svg></div></div>
+  <div id="cross"></div>
+  <div id="help" class="glass"></div>
+  <div id="hud"></div>
+  <div id="ui">
+    <button id="restart" title="Start the level again (R)">restart</button>
+  </div>
+  <div id="stick"><i></i></div>
+  <button id="tThrow" class="tbtn">THROW</button>
+  <button id="tAim" class="tbtn">AIM</button>
+  <button id="tAct" class="tbtn" aria-label="Pick up / plug in / drop"><span class="hand" aria-hidden="true"></span></button>
+  <script>
+    // test aid: script errors are also written into the page (the headless checks read the pre element with id jserr)
+    window.jserr = (m) => { const p = document.createElement('pre'); p.id = 'jserr'; p.style.display = 'none'; p.textContent = m; document.body.appendChild(p); };
+    addEventListener('error', (e) => jserr(`${e.message} @ ${(e.filename || '').split('/').pop()}:${e.lineno}`));
+    addEventListener('unhandledrejection', (e) => jserr(String(e.reason && e.reason.stack || e.reason)));
+  </script>
+  <script type="module" src="src/game/main.js"></script>
+</body>
+</html>
