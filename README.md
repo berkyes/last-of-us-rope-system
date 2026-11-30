@@ -1,12 +1,12 @@
 # The Last of Us Inspired Rope System
 
-[![The Last of Us Inspired Rope System](docs/thumbnail.png)](https://berkyesildurak.com/experiments/last-of-us-rope-system)
+[![The Last of Us Inspired Rope System](docs/thumbnail.png)](https://berkyesildurak.com/experiments/rope-system)
 
 A third-person cable puzzle with a simulated rope you carry, coil and throw.
 
 Inspired by the rope and cable puzzles of The Last of Us Part II. Pick up a generator cable, wind it into a coil hand over hand, throw it over a fence, walk round through the gate and plug it into the power panel. The cable is too short to go round, so it has to go over. Runs on phones too.
 
-**Demo:** [Live demo scenes](https://berkyesildurak.com/experiments/last-of-us-rope-system)
+**Demo:** [Live demo scenes](https://berkyesildurak.com/experiments/rope-system)
 
 **Reference:** [The Last of Us Part II rope gameplay](https://www.youtube.com/watch?v=RfZ1y7Y-2N4)
 
